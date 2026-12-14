@@ -7,7 +7,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, of } from 'rxjs';
-import { catchError, filter, map, tap } from 'rxjs/operators';
+import { catchError, filter, map, switchMap, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { Message, Conversation, MessageAction, MessagePayload } from '../models/message.model';
 import { MessagingService } from './messaging.service';
@@ -15,6 +15,7 @@ import { StorageService } from './storage.service';
 import { UserService } from './user.service';
 import { SocketService } from './socket.service';
 import { mapBackendMessageToFrontend } from '../mappers/message.mapper';
+import { EncryptionService } from './encryption.service';
 
 @Injectable({ providedIn: 'root' })
 export class MessagingHttpService extends MessagingService {
@@ -23,12 +24,79 @@ export class MessagingHttpService extends MessagingService {
   private conversations$ = new BehaviorSubject<Conversation[]>([]);
   // BUG #3 FIX: IDs des messages qu'on vient d'envoyer soi-même via HTTP
   private recentlySentIds = new Set<string>();
+  // E2E : clés publiques des pairs déjà récupérées
+  private peerPublicKeys = new Map<string, string>();
+
+  // ==========================================================================
+  // Chiffrement de bout en bout (désactivé par défaut : environment.e2eEnabled)
+  // ==========================================================================
+
+  private isE2EEnabled(): boolean {
+    return (environment as any).e2eEnabled === true;
+  }
+
+  private resolvePeerId(conversationId: string): string | null {
+    const currentUserId = this.userService.getCurrentUser()?.id;
+    const conversation = this.conversations$.value.find(c => c.id === conversationId);
+    if (!conversation) { return null; }
+    const participants = (conversation as any).participantsDetails || [];
+    const peer = participants.find((p: any) => (p.userId || p.id) !== currentUserId);
+    return peer ? (peer.userId || peer.id) : null;
+  }
+
+  private async getPeerPublicKey(peerId: string): Promise<string | null> {
+    const cached = this.peerPublicKeys.get(peerId);
+    if (cached) { return cached; }
+    try {
+      const response: any = await this.http
+        .get(`${environment.apiUrl}/users/${peerId}/public-key`)
+        .toPromise();
+      const publicKey = response?.publicKey;
+      if (publicKey) {
+        this.peerPublicKeys.set(peerId, publicKey);
+        return publicKey;
+      }
+      return null;
+    } catch (error) {
+      console.warn('E2E : clé publique indisponible pour', peerId, error);
+      return null;
+    }
+  }
+
+  private async prepareOutgoing(conversationId: string, plaintext: string): Promise<{ encryptedContent: string; iv: string }> {
+    if (!this.isE2EEnabled() || !conversationId) {
+      return { encryptedContent: plaintext, iv: 'none' };
+    }
+    const peerId = this.resolvePeerId(conversationId);
+    const peerKey = peerId ? await this.getPeerPublicKey(peerId) : null;
+    if (!peerKey) {
+      return { encryptedContent: plaintext, iv: 'none' };
+    }
+    const sealed = await this.encryptionService.encryptForConversation(plaintext, peerKey, conversationId);
+    return { encryptedContent: sealed.ciphertext, iv: sealed.iv };
+  }
+
+  private async openIncoming(conversationId: string, ciphertext: string, iv: string): Promise<string> {
+    if (!this.isE2EEnabled() || !ciphertext || !iv || iv === 'none') {
+      return ciphertext;
+    }
+    try {
+      const peerId = this.resolvePeerId(conversationId);
+      const peerKey = peerId ? await this.getPeerPublicKey(peerId) : null;
+      if (!peerKey) { return ciphertext; }
+      return await this.encryptionService.decryptFromConversation(ciphertext, iv, peerKey, conversationId);
+    } catch (error) {
+      console.warn('E2E : déchiffrement impossible', error);
+      return ciphertext;
+    }
+  }
 
   constructor(
     private http: HttpClient,
     private storageService: StorageService,
     private socketService: SocketService,
-    private userService: UserService
+    private userService: UserService,
+    private encryptionService: EncryptionService
   ) {
     super();
     const userId = this.userService.getCurrentUser()?.id;
@@ -57,16 +125,25 @@ export class MessagingHttpService extends MessagingService {
   getMessages(conversationId: string): Observable<Message[]> {
     const currentUserId = this.userService.getCurrentUser()?.id;
     return this.http.get<{ messages: any[] }>(`${this.apiUrl}/conversations/${conversationId}/messages`).pipe(
-      map(response => (response.messages || []).map((msg: any) => {
-        const mapped = mapBackendMessageToFrontend(msg, currentUserId);
-        return { ...mapped, content: mapped.isDeleted ? 'Message supprimé' : (mapped.encryptedContent || '') };
-      })),
+      switchMap(async (response: any) => {
+        const messages: Message[] = [];
+        for (const msg of (response.messages || [])) {
+          const mapped = mapBackendMessageToFrontend(msg, currentUserId);
+          const raw = mapped.isDeleted ? 'Message supprimé' : (mapped.encryptedContent || '');
+          const content = mapped.isDeleted
+            ? raw
+            : await this.openIncoming(mapped.conversationId, raw, mapped.iv || '');
+          messages.push({ ...mapped, content });
+        }
+        return messages;
+      }),
       catchError(error => { console.error('Erreur messages:', error); return of([]); })
     );
   }
 
   async sendMessage(payload: MessagePayload): Promise<void> {
-    const body: any = { encryptedContent: payload.content, iv: 'none', mentions: payload.mentions || [] };
+    const sealed = await this.prepareOutgoing(payload.conversationId, payload.content);
+    const body: any = { encryptedContent: sealed.encryptedContent, iv: sealed.iv, mentions: payload.mentions || [] };
     if (payload.replyToMessageId) body.replyToId = payload.replyToMessageId;
     try {
       const response: any = await this.http.post(
@@ -80,8 +157,9 @@ export class MessagingHttpService extends MessagingService {
     } catch (error) { console.error('Erreur envoi message:', error); throw error; }
   }
 
-  async editMessage(messageId: string, newContent: string): Promise<void> {
-    await this.http.put(`${this.apiUrl}/messages/${messageId}`, { encryptedContent: newContent, iv: 'none' }).toPromise();
+  async editMessage(messageId: string, newContent: string, conversationId?: string): Promise<void> {
+    const sealed = await this.prepareOutgoing(conversationId || '', newContent);
+    await this.http.put(`${this.apiUrl}/messages/${messageId}`, { encryptedContent: sealed.encryptedContent, iv: sealed.iv }).toPromise();
   }
 
   async deleteMessage(messageId: string, forEveryone: boolean): Promise<void> {

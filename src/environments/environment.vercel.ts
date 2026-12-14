@@ -37,6 +37,7 @@ export const environment = {
   cacheDuration: 3600,
   
   encryptionEnabled: true,
+  e2eEnabled: false,
   strictValidation: true,
   debugMode: false
 };

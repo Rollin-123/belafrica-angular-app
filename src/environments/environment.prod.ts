@@ -32,6 +32,7 @@ export const environment = {
 
   enableGeoValidation: false,
   encryptionEnabled: false,
+  e2eEnabled: false,
 
   paginationLimit: 20,
   imageQuality: 80,

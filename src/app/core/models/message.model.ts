@@ -49,6 +49,7 @@ export interface Message {
   mentions: Mention[];
   encryptedContent: string | null;
   encryptionKey: string | null;
+  iv?: string | null;
 }
 
 export interface Participant {
