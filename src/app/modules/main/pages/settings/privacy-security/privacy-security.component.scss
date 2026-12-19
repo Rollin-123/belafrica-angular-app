@@ -7,35 +7,6 @@
   background: var(--bel-bg, #f5f5f5);
 }
 
-.bel-settings-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px;
-  background: var(--bel-primary, #F2A900);
-  color: #fff;
-  position: sticky;
-  top: 0;
-  z-index: 10;
-
-  h1 {
-    font-size: 1.1rem;
-    font-weight: 600;
-    margin: 0;
-    font-family: 'Poppins', sans-serif;
-  }
-}
-
-.bel-btn-back {
-  background: none;
-  border: none;
-  color: #fff;
-  cursor: pointer;
-  padding: 4px;
-  display: flex;
-  align-items: center;
-}
-
 .bel-settings-body {
   padding: 16px;
   display: flex;
@@ -315,4 +286,48 @@
   gap: 10px;
   justify-content: flex-end;
   margin-top: 16px;
+}
+
+/* EN-TÊTE : identique à la page Profil ================ */
+.bel-profile-header {
+  background: var(--bel-white);
+  padding: 20px 16px;
+  border-bottom: 1px solid var(--bel-border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+
+  .bel-profile-header-content {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 8px;
+  }
+
+  .bel-back-btn {
+    background: none;
+    border: none;
+    color: var(--bel-primary);
+    font-size: 16px;
+    cursor: pointer;
+    padding: 8px 0;
+    font-weight: 500;
+    font-family: var(--bel-font-body);
+    transition: opacity 0.2s ease;
+    &:hover { opacity: 0.8; }
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--bel-dark);
+    font-family: var(--bel-font-heading);
+  }
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--bel-gray);
+  }
 }

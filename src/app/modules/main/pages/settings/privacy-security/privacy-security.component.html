@@ -1,12 +1,14 @@
 <!-- BELAFRICA - Confidentialité & Sécurité — FIX: ngModel sans expression ternaire -->
 <div class="bel-settings-page">
-  <div class="bel-settings-header">
-    <button class="bel-btn-back" (click)="goBackToSettings()">
-      <span class="material-icons">arrow_back</span>
-    </button>
-    <h1>Confidentialité & Sécurité</h1>
-  </div>
-
+  <header class="bel-profile-header">
+    <div class="bel-profile-header-content">
+      <button (click)="goBackToSettings()" class="bel-back-btn" title="Retour aux paramètres">
+        ← Retour
+      </button>
+      <h1>Confidentialité & Sécurité</h1>
+    </div>
+    <p>Contrôlez qui voit vos informations</p>
+  </header>
   <div class="bel-settings-body">
 
     <!-- DERNIÈRE CONNEXION -->

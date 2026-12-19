@@ -1,10 +1,13 @@
 <div class="bel-settings-page">
-  <div class="bel-settings-header">
-    <button class="bel-btn-back" (click)="goBackToSettings()">
-      <span class="material-icons">arrow_back</span>
-    </button>
-    <h1>Langue & Région</h1>
-  </div>
+  <header class="bel-profile-header">
+    <div class="bel-profile-header-content">
+      <button (click)="goBackToSettings()" class="bel-back-btn" title="Retour aux paramètres">
+        ← Retour
+      </button>
+      <h1>Langue & Région</h1>
+    </div>
+    <p>Choisissez votre langue et votre fuseau</p>
+  </header>
   <div class="bel-settings-body">
 
     <div class="bel-card bel-section">
