@@ -12,6 +12,7 @@ import { Message, Conversation, MessageAction } from '../../../../core/models/me
 import { MessagingService } from '../../../../core/services/messaging.service';
 import { ModalService } from '../../../../core/services/modal.service';
 import { UserService } from '../../../../core/services/user.service';
+import { formatBubbleTime, formatDayLabel, startsNewDay } from '../../../../shared/utils/chat-date.util';
 
 @Component({
     selector: 'app-chat',
@@ -247,10 +248,16 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   formatMessageTime(timestamp: Date): string {
-    return new Date(timestamp).toLocaleTimeString('fr-FR', { 
-      hour: '2-digit', 
-      minute: '2-digit' 
-    });
+    return formatBubbleTime(timestamp);
+  }
+
+  // Séparateurs de jour façon WhatsApp : Aujourd'hui, Hier, date
+  showDaySeparator(index: number): boolean {
+    return startsNewDay(this.messages[index], this.messages[index - 1]);
+  }
+
+  getDayLabel(message: Message): string {
+    return formatDayLabel(message.timestamp);
   }
 
   getTypingIndicator(): string {

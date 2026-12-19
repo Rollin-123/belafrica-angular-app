@@ -49,7 +49,10 @@
             </div>
           } @else {
             <div class="bel-messages-list">
-              @for (message of messages$ | async; track message.id) {
+              @for (message of messages$ | async; track message.id; let i = $index) {
+                @if (showDaySeparator(i)) {
+                  <div class="bel-day-separator"><span>{{ getDayLabel(message) }}</span></div>
+                }
                 <app-message-bubble
                   [message]="message"
                   [currentUser]="currentUser"
