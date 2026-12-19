@@ -26,10 +26,25 @@ export class MessagingHttpService extends MessagingService {
   private recentlySentIds = new Set<string>();
   // E2E : clés publiques des pairs déjà récupérées
   private peerPublicKeys = new Map<string, string>();
+  private publicKeyPublished = false;
 
   // ==========================================================================
   // Chiffrement de bout en bout (désactivé par défaut : environment.e2eEnabled)
   // ==========================================================================
+
+  // Publie la cle publique de cet appareil une seule fois par session
+  async publishPublicKey(): Promise<void> {
+    if (this.publicKeyPublished || !this.isE2EEnabled()) { return; }
+    try {
+      const publicKey = await this.encryptionService.getPublicKeyBase64();
+      await this.http
+        .put(`${environment.apiUrl}/users/profile/public-key`, { publicKey })
+        .toPromise();
+      this.publicKeyPublished = true;
+    } catch (error) {
+      console.warn('E2E : publication de la cle publique impossible', error);
+    }
+  }
 
   private isE2EEnabled(): boolean {
     return (environment as any).e2eEnabled === true;
@@ -67,6 +82,7 @@ export class MessagingHttpService extends MessagingService {
     if (!this.isE2EEnabled() || !conversationId) {
       return { encryptedContent: plaintext, iv: 'none' };
     }
+    await this.publishPublicKey();
     const peerId = this.resolvePeerId(conversationId);
     const peerKey = peerId ? await this.getPeerPublicKey(peerId) : null;
     if (!peerKey) {
@@ -101,6 +117,7 @@ export class MessagingHttpService extends MessagingService {
     super();
     const userId = this.userService.getCurrentUser()?.id;
     this.socketService.initializeSocket(userId);
+    if (userId) { void this.publishPublicKey(); }
   }
 
   getConversations(): Observable<Conversation[]> {
