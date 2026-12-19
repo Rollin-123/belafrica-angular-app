@@ -2,6 +2,7 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Message } from '../../../../core/models/message.model';
 import { User } from '../../../../core/services/user.service';
+import { formatBubbleTime } from '../../../../shared/utils/chat-date.util';
 
 @Component({
     selector: 'app-message-bubble',
@@ -32,10 +33,7 @@ export class MessageBubbleComponent {
   }
 
   formatMessageTime(timestamp: Date): string {
-    return new Date(timestamp).toLocaleTimeString('fr-FR', {
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+    return formatBubbleTime(timestamp);
   }
 
   getMessageStatus(message: Message): string {

@@ -17,6 +17,7 @@ import {
 import { MessagingService } from '../../../../core/services/messaging.service';
 import { User, UserService } from '../../../../core/services/user.service';
 import { ModalService } from '../../../../core/services/modal.service';
+import { formatBubbleTime, formatDayLabel, startsNewDay } from '../../../../shared/utils/chat-date.util';
 
 @Component({
   selector: 'app-messaging',
@@ -374,7 +375,18 @@ export class MessagingComponent implements OnInit, AfterViewInit, OnDestroy {
   isMyMessage(message: Message): boolean { return message.fromUserId === this.currentUser?.id; }
 
   formatTime(date: Date | string): string {
-    return new Date(date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    return formatBubbleTime(date);
+  }
+
+  // Séparateurs de jour façon WhatsApp : Aujourd'hui, Hier, date.
+  // On lit la liste déjà chargée pour ne pas réabonner l'observable dans le template.
+  showDaySeparator(index: number): boolean {
+    const list = this.messagesSubject.getValue();
+    return startsNewDay(list[index], list[index - 1]);
+  }
+
+  getDayLabel(message: Message): string {
+    return formatDayLabel(message.timestamp);
   }
 
   scrollToBottom(): void {

@@ -38,7 +38,10 @@
     }
 
     <div class="bel-messages-timeline">
-      @for (message of messages; track message) {
+      @for (message of messages; track message.id; let i = $index) {
+        @if (showDaySeparator(i)) {
+          <div class="bel-day-separator"><span>{{ getDayLabel(message) }}</span></div>
+        }
         <div
           [id]="'message-' + message.id"
           class="bel-message-item"
